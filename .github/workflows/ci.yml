@@ -1,0 +1,44 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        pip install -r requirements.txt
+
+    - name: Test application
+      run: |
+        python -c "from app import app; print('✅ App imported successfully')"
+
+    - name: Build Docker image
+      run: |
+        docker build -t cicd-demo:${{ github.sha }} .
+
+    - name: Test Docker container
+      run: |
+        docker run -d -p 8080:8080 --name test-app cicd-demo:${{ github.sha }}
+        sleep 5
+        curl -f http://localhost:8080/health || exit 1
+        echo "✅ Container health check passed"
+        docker stop test-app
+        docker rm test-app
+
+    - name: Success
+      run: echo "🎉 CI Pipeline completed successfully!"
